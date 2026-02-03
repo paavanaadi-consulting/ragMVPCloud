@@ -1,266 +1,296 @@
-8-Week Implementation Plan
-Week 0: Local Development Setup (3 hours)
-Environment Setup:
+# Cloud-Agnostic RAG MVP - Plan
+
+**Time:** 8 weeks @ 3-4h/week | **Budget:** ~$150/mo | **Cloud:** AWS (→Azure/GCP)
+
+## Stack (100% Portable)
+Docker Compose, Kubernetes, Terraform, Helm, Prometheus/Grafana, Qdrant, Redis, FastAPI, React
+
+**Cloud Equivalents:** EKS→AKS→GKE | ElastiCache→Azure Cache→Memorystore | S3→Blob→Cloud Storage
+
+## Setup
+```bash
+brew install docker kubectl helm terraform awscli
+# Get: AWS account, OpenAI key, GitHub
+```
+
+## Week 0: Local (3h)
+```bash
+# Docker Compose: Qdrant + Redis
+docker-compose up -d
+# FastAPI: app/main.py with /health
+uvicorn app.main:app --reload
+curl http://localhost:8000/health
+```
+**✅ Local stack**
+
+## Week 1: EKS (4h)
+```bash
+# AWS setup
+aws configure
+aws s3 mb s3://rag-mvp-tfstate-$(aws sts get-caller-identity --query Account --output text)
+aws dynamodb create-table --table-name rag-mvp-locks --attribute-definitions AttributeName=LockID,AttributeType=S --key-schema AttributeName=LockID,KeyType=HASH --billing-mode PAY_PER_REQUEST
+# Terraform: backend.tf, main.tf (EKS, 2x t3.small)
+terraform init && terraform apply
+aws eks update-kubeconfig --name rag-mvp --region us-east-1
+kubectl get nodes
+```
+**✅ EKS ready**
+
+## Week 2: Helm + Qdrant (4h)
+```bash
+# helm/qdrant: Chart.yaml, values.yaml, templates/
+helm install qdrant ./helm/qdrant
+kubectl port-forward svc/qdrant 6333:6333
+```
+**✅ Qdrant on K8s**
+
+---
+
+## Week 3: Monitoring (4h)
+
+```bash
+# Prometheus + Grafana
+cat > helm/monitoring/values.yaml << 'EOF'
+grafana:
+  adminPassword: admin123
+prometheus:
+  prometheusSpec:
+    resources:
+      requests: {memory: 512Mi, cpu: 250m}
+EOF
+
+helm install monitoring prometheus-community/kube-prometheus-stack \
+  -f helm/monitoring/values.yaml -n monitoring --create-namespace
+
+# Access
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80
+# http://localhost:3000 (admin/admin123)
+
+# Import dashboard: ID 15760 (K8s cluster)
+
+# CloudWatch
+kubectl apply -f https://raw.githubusercontent.com/aws-samples/amazon-cloudwatch-container-insights/latest/k8s-deployment-manifest-templates/deployment-mode/daemonset/container-insights-monitoring/quickstart/cwagent-fluentd-quickstart.yaml
+```
+
+**✅ Monitoring stack operational**
 
- Install: Docker Desktop, kubectl, helm, terraform, aws-cli
- Create OpenAI account, get API key ($50 limit)
- Create AWS account, IAM admin user, configure CLI
- Create GitHub repo
+---
+
+## Week 4: Redis + S3 (4h)
 
-Local Stack with Docker Compose:
+```bash
+cd terraform/aws
+# Create: redis.tf (ElastiCache t3.micro), s3.tf (docs + frontend buckets)
+terraform apply
 
- Create docker-compose.yml with Qdrant, Redis, PostgreSQL
- Run locally: docker-compose up
- Test Qdrant connection (localhost:6333)
- Test Redis connection (localhost:6379)
+# Test
+terraform output redis_endpoint
+aws s3 ls s3://$(terraform output -raw documents_bucket)
+```
 
-FastAPI Hello World:
+**✅ Redis + S3 ready**
 
- Create FastAPI project, health endpoint
- Run locally: uvicorn app.main:app --reload
- Test: curl http://localhost:8000/health
+---
 
-Deliverable: Everything running locally on Docker
+## Week 5: FastAPI Deploy (4h)
 
-Week 1: Terraform + EKS Setup (4 hours)
-Terraform Backend:
+```bash
+cd backend
+# Implement: /upload, /ask endpoints
+# Services: openai_service.py, qdrant_service.py, redis_service.py
 
- Create S3 bucket for state, DynamoDB for locking
- Configure backend.tf
+# Containerize
+docker build -t rag-api:latest .
+aws ecr create-repository --repository-name rag-api
+aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.us-east-1.amazonaws.com
+docker tag rag-api:latest <account>.dkr.ecr.us-east-1.amazonaws.com/rag-api:latest
+docker push <account>.dkr.ecr.us-east-1.amazonaws.com/rag-api:latest
 
-EKS Cluster:
+# Helm chart
+cd helm
+helm create rag-api
+# Edit: values.yaml (image, env), templates/ (add configmap, secret)
+helm install rag-api . --set image.repository=<ecr-repo>
 
- Write Terraform for EKS (2x t3.small nodes)
- Add EBS CSI driver addon
- Add IAM roles for cluster access
- Apply: terraform apply (~20 min)
- Configure kubectl: aws eks update-kubeconfig
+kubectl get svc rag-api
+curl http://<external-ip>/health
+```
 
-Verification:
+**✅ API deployed**
 
- kubectl get nodes (2 nodes Ready)
- kubectl get storageclass (gp2 exists)
+---
 
-Learning: Terraform modules, EKS architecture, kubectl basics
-Deliverable: EKS cluster running
+## Week 6: Frontend + Testing (4h)
 
-Week 2: Helm Basics + Deploy Qdrant (4 hours)
-Learn Helm:
+```bash
+# React
+cd frontend
+npx create-react-app .
+# Create: Chat.js, Upload.js components
+# Connect to API
 
- Install Helm CLI
- Add Helm repos: helm repo add bitnami https://charts.bitnami.com/bitnami
- Understand charts, values.yaml, releases
+npm run build
+aws s3 sync build/ s3://$(cd ../terraform/aws && terraform output -raw frontend_bucket)
 
-Create Qdrant Helm Chart:
+# Test
+- Upload 5 PDFs
+- Ask 10 queries
+- Check cache in Redis
+- Monitor in Grafana
+```
 
- Create helm/qdrant/ directory
- Write Chart.yaml, values.yaml, templates/
- Templates: deployment.yaml, service.yaml, pvc.yaml
- Install: helm install qdrant ./helm/qdrant
+**✅ Full system working**
 
-Alternative - Use K8s Manifests:
+---
 
- Deploy Qdrant with kubectl (if Helm is complex)
- Port-forward: kubectl port-forward svc/qdrant 6333:6333
- Test connection from laptop
+## Week 7: Portability (3h)
 
-Learning: Helm templating, K8s deployments, PVCs
-Deliverable: Qdrant running on EKS, accessible via port-forward
+**Create docs/MIGRATION.md:**
 
-Week 3: Monitoring Stack (4 hours)
-Deploy Prometheus + Grafana:
+```markdown
+# AWS → Azure
+- EKS → AKS: helm charts unchanged
+- S3 → Blob: Update storage SDK only
+- ElastiCache → Azure Cache: ENV vars only
 
- Add Helm repo: prometheus-community
- Create custom values.yaml (reduce resources for cost)
- Install: helm install monitoring prometheus-community/kube-prometheus-stack -f values.yaml
- Port-forward Grafana: kubectl port-forward svc/monitoring-grafana 3000:80
- Login: admin/prom-operator
+# Migration steps
+1. Export Helm charts (no changes)
+2. Change Terraform provider
+3. Update app/services/storage.py (boto3 → azure SDK)
+4. Redeploy
 
-Configure Dashboards:
+Effort: 4-8 hours
+```
 
- Import dashboard: Kubernetes cluster monitoring (ID: 15760)
- Create custom dashboard: Qdrant metrics
- Add CloudWatch datasource (optional)
+**Make Helm charts generic:**
+- Use storageClassName: "default" (not gp2)
+- Parameterize cloud-specific values
 
-Enable CloudWatch Container Insights:
+**✅ Migration guide complete**
 
- Deploy CloudWatch agent via kubectl
- View metrics in AWS Console
+---
 
-Learning: Prometheus queries, Grafana dashboards, metrics scraping
-Deliverable: Full monitoring stack operational
+## Week 8: Advanced + Docs (3h)
 
-Week 4: Redis + S3 with Terraform (4 hours)
-Add to Terraform:
+**Grafana:**
+- Business metrics (queries/day, cache hit rate, costs)
+- Alerts (Slack/email)
 
- ElastiCache Redis (cache.t3.micro)
- S3 bucket for documents (versioning, CORS)
- S3 bucket for frontend (static website)
- IAM roles for pod access to S3
- Security groups
- Apply: terraform apply
+**Documentation:**
+- README.md: Architecture, deployment, usage
+- RUNBOOK.md: Deploy, update, rollback
+- TROUBLESHOOTING.md: Common issues
 
-Test Access:
+**✅ Production-ready**
 
- Deploy test pod with Redis/S3 access
- Test Redis: redis-cli -h <endpoint> PING
- Test S3: aws s3 ls s3://<bucket>
+---
 
-Learning: Terraform resources, IAM for pods, service integration
-Deliverable: Redis and S3 operational
+## Project Structure
 
-Week 5: Backend - FastAPI + Helm Chart (4 hours)
-Build FastAPI App:
-
- Implement endpoints: /health, /upload, /ask
- Add OpenAI service (embeddings, chat)
- Add Qdrant service (vector storage, search)
- Add Redis caching logic
- Test locally with Docker Compose
-
-Containerize:
-
- Write Dockerfile (multi-stage build)
- Build: docker build -t rag-api:latest .
- Push to ECR: Create repo, authenticate, push
-
-Create Helm Chart:
-
- Create helm/rag-api/ chart
- Templates: deployment, service, configmap, secret
- Values: image, replicas, resources, env vars
- Install: helm install rag-api ./helm/rag-api
-
-Expose API:
-
- Create LoadBalancer service
- Get external URL: kubectl get svc rag-api
- Test: curl http://<external-ip>/health
-
-Learning: Docker best practices, Helm charts, K8s secrets
-Deliverable: FastAPI running on EKS, accessible externally
-
-Week 6: Frontend + Full Integration (4 hours)
-React App:
-
- Create React app: npx create-react-app frontend
- Build Chat component (message list, input)
- Build Upload component (file picker)
- Connect to API: axios service
- Test locally: npm start
-
-Deploy to S3:
-
- Build: npm run build
- Sync to S3: aws s3 sync build/ s3://<bucket>
- Access: http://<bucket>.s3-website-us-east-1.amazonaws.com
-
-End-to-End Testing:
-
- Upload 5 test PDFs
- Ask 10 test queries
- Verify caching (check Redis)
- Monitor in Grafana (latency, errors)
-
-Learning: React deployment, S3 static hosting, integration testing
-Deliverable: Working end-to-end RAG system
-
-Week 7: Cloud Portability Prep (3 hours)
-Abstract Cloud Services:
-
- Document AWS → Azure → GCP equivalents
- Create Terraform modules with provider variables
- Test changing provider (don't actually deploy)
-
-Create Migration Guide:
-
- AWS EKS → Azure AKS steps
- AWS S3 → Azure Blob steps
- Redis → Azure Cache steps
- What changes in Helm charts (nothing!)
- What changes in app code (S3 SDK only)
-
-Helm Chart Portability:
-
- Use generic storage class (not gp2)
- Parameterize all cloud-specific values
- Test chart validation: helm lint
-
-Learning: Multi-cloud patterns, abstraction layers
-Deliverable: Migration documentation, portable Helm charts
-
-Week 8: Advanced Monitoring + Documentation (3 hours)
-Advanced Grafana:
-
- Create business dashboards (queries/day, costs, cache hit rate)
- Set up alerts (high latency, errors, costs)
- Configure Slack/email notifications
-
-Prometheus Custom Metrics:
-
- Add custom metrics to FastAPI (cache hits, embedding calls)
- Create ServiceMonitor for scraping
- Build custom dashboard
-
-Documentation:
-
- Write comprehensive README (architecture, deployment, usage)
- Create runbooks (deploy, update, rollback, troubleshoot)
- Document costs breakdown
- Create architecture diagrams (local, AWS, portable)
-
-Cleanup Options:
-
- Script to destroy all: terraform destroy
- Script to scale down: reduce node count to 0
- Cost optimization review
-
-Deliverable: Production-ready documentation
-
-Project Structure
+```
 rag-mvp/
-├── docker-compose.yml           # Local development
-├── terraform/
-│   └── aws/
-│       ├── backend.tf
-│       ├── main.tf              # EKS, VPC
-│       ├── redis.tf             # ElastiCache
-│       ├── s3.tf                # Buckets
-│       └── outputs.tf
+├── docker-compose.yml
+├── terraform/aws/
+│   ├── backend.tf
+│   ├── main.tf (EKS)
+│   ├── redis.tf
+│   └── s3.tf
 ├── helm/
-│   ├── qdrant/                  # Qdrant chart
-│   ├── rag-api/                 # FastAPI chart
-│   └── monitoring/              # Custom values for prometheus
+│   ├── qdrant/
+│   ├── rag-api/
+│   └── monitoring/values.yaml
 ├── backend/
 │   ├── Dockerfile
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── services/            # OpenAI, Qdrant, Redis
-│   │   └── api/                 # Endpoints
-│   └── requirements.txt
-├── frontend/
-│   └── src/
-└── docs/
-    ├── ARCHITECTURE.md
-    ├── AWS-TO-AZURE.md          # Migration guide
-    └── RUNBOOK.md
+│   └── app/
+│       ├── main.py
+│       └── services/
+└── frontend/src/
+```
 
-Monthly Cost Breakdown
-ServiceAWSAzure EquivalentGCP EquivalentCostK8s ControlEKS $73AKS FreeGKE $73$73Nodes2x t3.small2x B2s2x e2-small$30RedisElastiCacheAzure CacheMemorystore$12StorageS3 10GBBlob 10GBCloud Storage$1MonitoringCloudWatchAzure MonitorCloud Monitoring$10OpenAI API---$20TOTAL~$146/month
+---
 
-Cloud Portability Matrix
-ComponentAWSAzureGCPCode ChangesKubernetesEKSAKSGKENone (kubectl/helm same)QdrantEKS podAKS podGKE podNoneRedisElastiCacheAzure CacheMemorystoreENV var onlyStorageS3Blob StorageCloud StorageSDK change (boto3→azure→gcp)MonitoringPrometheusPrometheusPrometheusNoneIaCTerraformTerraformTerraformProvider change only
-Portability Score: 90% - Only storage SDK needs code changes
+## Monthly Costs
 
-Key Learning Outcomes
-By Week 4: Docker, Terraform, Kubernetes, Helm basics
-By Week 6: Full-stack cloud deployment, monitoring
-By Week 8: Multi-cloud patterns, production operations
-Skills Gained:
+| Service | Cost |
+|---------|------|
+| EKS | $73 |
+| 2x t3.small | $30 |
+| Redis t3.micro | $12 |
+| S3 + EBS | $7 |
+| CloudWatch | $10 |
+| OpenAI | $20 |
+| **TOTAL** | **$152** |
 
-Container orchestration (K8s)
-Infrastructure as Code (Terraform)
-Package management (Helm)
-Observability (Prometheus/Grafana)
-Cloud architecture patterns
-Migration strategies
+---
+
+## Quick Commands
+
+```bash
+# Local
+docker-compose up -d
+uvicorn app.main:app --reload
+
+# Terraform
+terraform init/plan/apply/destroy
+
+# K8s
+kubectl get pods -A
+kubectl logs <pod>
+kubectl port-forward svc/<name> 8080:80
+
+# Helm
+helm install/upgrade/uninstall <name> ./chart
+helm lint ./chart
+
+# Monitoring
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80
+```
+
+---
+
+## Cloud Portability Matrix
+
+| Component | AWS | Azure | GCP | Code Changes |
+|-----------|-----|-------|-----|--------------|
+| K8s | EKS | AKS | GKE | None |
+| Helm Charts | ✓ | ✓ | ✓ | None |
+| Qdrant | ✓ | ✓ | ✓ | None |
+| Redis | ElastiCache | Azure Cache | Memorystore | ENV only |
+| Storage | S3 | Blob | Cloud Storage | SDK change |
+| Monitoring | Prometheus | Prometheus | Prometheus | None |
+
+**Portability: 90%** - Only storage SDK needs code changes
+
+---
+
+## Learning Outcomes
+
+- Docker & Docker Compose
+- Kubernetes (kubectl, pods, services)
+- Helm (charts, templating)
+- Terraform (IaC, modules)
+- Prometheus + Grafana (monitoring)
+- Multi-cloud patterns
+- Production operations
+
+---
+
+## Troubleshooting
+
+```bash
+# Pod pending
+kubectl describe pod <name>
+
+# Can't connect
+kubectl port-forward svc/<name> 8080:80
+
+# TF locked
+terraform force-unlock <id>
+
+# EKS auth
+aws eks update-kubeconfig --name rag-mvp --region us-east-1
+```
+
+---
+
+**Start Week 0!**
