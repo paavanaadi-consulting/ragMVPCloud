@@ -1,309 +1,266 @@
-# RAG MVP Implementation Plan
+8-Week Implementation Plan
+Week 0: Local Development Setup (3 hours)
+Environment Setup:
 
-**Team:** Abhijeet (DevOps/Data Engineering) + Ashoka (Frontend/Backend)  
-**Time:** 3-4 hours/week each  
-**Budget:** ~$180/month  
-**Timeline:** 6 weeks
+ Install: Docker Desktop, kubectl, helm, terraform, aws-cli
+ Create OpenAI account, get API key ($50 limit)
+ Create AWS account, IAM admin user, configure CLI
+ Create GitHub repo
 
----
+Local Stack with Docker Compose:
 
-## Technology Stack
+ Create docker-compose.yml with Qdrant, Redis, PostgreSQL
+ Run locally: docker-compose up
+ Test Qdrant connection (localhost:6333)
+ Test Redis connection (localhost:6379)
 
-- **Cloud:** AWS (us-east-1), Default VPC
-- **Orchestration:** EKS (2x t3.medium nodes)
-- **IaC:** Terraform (state in S3)
-- **Backend:** FastAPI
-- **Frontend:** React on S3
-- **Vector DB:** Qdrant on EKS
-- **Cache:** ElastiCache Redis (cache.t3.micro)
-- **AI:** OpenAI (embeddings + GPT-3.5)
-- **Monitoring:** Prometheus + Grafana + CloudWatch
+FastAPI Hello World:
 
----
+ Create FastAPI project, health endpoint
+ Run locally: uvicorn app.main:app --reload
+ Test: curl http://localhost:8000/health
 
-## Week 0: Setup (2 hours each)
+Deliverable: Everything running locally on Docker
 
-### Abhijeet (AWS + Tools)
-- [ ] Create AWS account, set billing alerts ($50, $100, $150, $200)
-- [ ] Create IAM admin user, configure AWS CLI
-- [ ] Install: terraform, kubectl, helm, eksctl
-- [ ] Create S3 bucket for Terraform state
-- [ ] Create DynamoDB table for state locking
+Week 1: Terraform + EKS Setup (4 hours)
+Terraform Backend:
 
-### Ashoka (AI + Development Tools)
-- [ ] Create OpenAI account, get API key, set $50 usage limit
-- [ ] Test OpenAI embeddings and chat APIs
-- [ ] Install Docker, run Qdrant locally
-- [ ] Test Qdrant: create collection, insert/search vectors
-- [ ] Install Python, Node.js
+ Create S3 bucket for state, DynamoDB for locking
+ Configure backend.tf
 
-### Both
-- [ ] Create GitHub repo, share access
-- [ ] Create project structure, commit
+EKS Cluster:
 
----
+ Write Terraform for EKS (2x t3.small nodes)
+ Add EBS CSI driver addon
+ Add IAM roles for cluster access
+ Apply: terraform apply (~20 min)
+ Configure kubectl: aws eks update-kubeconfig
 
-## Week 1: Infrastructure & Backend Foundation (4 hours each)
+Verification:
 
-### Abhijeet (DevOps: EKS + Monitoring)
-- [ ] Write Terraform for EKS cluster (default VPC, 2x t3.medium nodes)
-- [ ] Apply Terraform, configure kubectl
-- [ ] Add Prometheus Helm repo
-- [ ] Deploy kube-prometheus-stack (Prometheus + Grafana)
-- [ ] Port-forward Grafana, access UI
-- [ ] Enable CloudWatch Container Insights
-- [ ] Create basic cluster dashboard (CPU, memory, pods)
+ kubectl get nodes (2 nodes Ready)
+ kubectl get storageclass (gp2 exists)
 
-### Ashoka (DevOps: Vector DB + Backend)
-- [ ] Create k8s manifests for Qdrant (deployment, service, PVC 10GB)
-- [ ] Get cluster access from Abhijeet
-- [ ] Deploy Qdrant to EKS
-- [ ] Test Qdrant connection, create test collection
-- [ ] Create FastAPI project structure
-- [ ] Create health endpoint, OpenAI wrapper, Qdrant wrapper
-- [ ] Test locally
+Learning: Terraform modules, EKS architecture, kubectl basics
+Deliverable: EKS cluster running
 
----
+Week 2: Helm Basics + Deploy Qdrant (4 hours)
+Learn Helm:
 
-## Week 2: Storage, Cache & Document Processing (4 hours each)
+ Install Helm CLI
+ Add Helm repos: helm repo add bitnami https://charts.bitnami.com/bitnami
+ Understand charts, values.yaml, releases
 
-### Abhijeet (Backend: Document Upload & Processing)
-- [ ] Implement upload endpoint (POST /upload)
-- [ ] Add S3 upload, text extraction, chunking (500 words, 50 overlap)
-- [ ] Implement embedding generation (batch mode)
-- [ ] Store vectors in Qdrant with metadata
-- [ ] Test end-to-end: upload → chunk → embed → store
+Create Qdrant Helm Chart:
 
-### Ashoka (DevOps: S3, Redis & Monitoring)
-- [ ] Add Terraform for S3 bucket (versioning, CORS)
-- [ ] Add Terraform for ElastiCache Redis (cache.t3.micro)
-- [ ] Apply Terraform
-- [ ] Get Redis endpoint, test from EKS pod
-- [ ] Configure Prometheus to scrape Qdrant
-- [ ] Create Qdrant dashboard in Grafana
-- [ ] Set up CloudWatch log groups, install Fluent Bit
+ Create helm/qdrant/ directory
+ Write Chart.yaml, values.yaml, templates/
+ Templates: deployment.yaml, service.yaml, pvc.yaml
+ Install: helm install qdrant ./helm/qdrant
 
----
+Alternative - Use K8s Manifests:
 
-## Week 3: Query API & Deployment (4 hours each)
+ Deploy Qdrant with kubectl (if Helm is complex)
+ Port-forward: kubectl port-forward svc/qdrant 6333:6333
+ Test connection from laptop
 
-### Abhijeet (Backend: Query Endpoint & Caching)
-- [ ] Implement query endpoint (POST /ask)
-- [ ] Generate query embedding, search Qdrant (top 3)
-- [ ] Build context, call OpenAI for answer
-- [ ] Add Redis client
-- [ ] Implement query cache (1hr TTL) and embedding cache (24hr TTL)
-- [ ] Test cache effectiveness
+Learning: Helm templating, K8s deployments, PVCs
+Deliverable: Qdrant running on EKS, accessible via port-forward
 
-### Ashoka (DevOps: Container & Kubernetes Deployment)
-- [ ] Write Dockerfile for FastAPI
-- [ ] Build image, create ECR repo, push to ECR
-- [ ] Write k8s manifests (deployment, service, configmap, secret)
-- [ ] Deploy to EKS (2 replicas, LoadBalancer service)
-- [ ] Get external URL, test from internet
-- [ ] Add Prometheus metrics endpoint to FastAPI
-- [ ] Create API dashboard (requests, latency, errors)
+Week 3: Monitoring Stack (4 hours)
+Deploy Prometheus + Grafana:
 
----
+ Add Helm repo: prometheus-community
+ Create custom values.yaml (reduce resources for cost)
+ Install: helm install monitoring prometheus-community/kube-prometheus-stack -f values.yaml
+ Port-forward Grafana: kubectl port-forward svc/monitoring-grafana 3000:80
+ Login: admin/prom-operator
 
-## Week 4: Frontend Development (3-4 hours each)
+Configure Dashboards:
 
-### Abhijeet (Frontend: React UI Components)
-- [ ] Create React app with create-react-app
-- [ ] Create components: Chat, Upload, Message
-- [ ] Create API service wrapper (axios)
-- [ ] Build Chat UI (message list, input, send button)
-- [ ] Build Upload UI (file picker, upload button)
-- [ ] Connect to API endpoints
-- [ ] Test locally, fix CORS issues
+ Import dashboard: Kubernetes cluster monitoring (ID: 15760)
+ Create custom dashboard: Qdrant metrics
+ Add CloudWatch datasource (optional)
 
-### Ashoka (DevOps: Frontend Infrastructure & Monitoring)
-- [ ] Verify LoadBalancer, get external URL
-- [ ] Test API endpoints, configure CORS
-- [ ] Add Terraform for S3 frontend bucket
-- [ ] Enable static website hosting, public read policy
-- [ ] Apply Terraform, test with HTML file
-- [ ] Create business metrics dashboard in Grafana
+Enable CloudWatch Container Insights:
 
----
+ Deploy CloudWatch agent via kubectl
+ View metrics in AWS Console
 
-## Week 5: Deployment & Testing (3-4 hours each)
+Learning: Prometheus queries, Grafana dashboards, metrics scraping
+Deliverable: Full monitoring stack operational
 
-### Abhijeet (Data Engineering: Testing & Validation)
-- [ ] Upload 5-10 test PDFs
-- [ ] Test queries (simple, complex, edge cases)
-- [ ] Verify cache working (check Redis, logs)
-- [ ] Check query latency, cache hit rate
-- [ ] Monitor OpenAI costs
-- [ ] Document API endpoints
-- [ ] Create user guide
+Week 4: Redis + S3 with Terraform (4 hours)
+Add to Terraform:
 
-### Ashoka (Frontend: Deploy & Infrastructure Review)
-- [ ] Build React app (npm run build)
-- [ ] Upload to S3: `aws s3 sync build/ s3://bucket`
-- [ ] Test frontend URL
-- [ ] Review Terraform code, add tags
-- [ ] Document infrastructure setup
+ ElastiCache Redis (cache.t3.micro)
+ S3 bucket for documents (versioning, CORS)
+ S3 bucket for frontend (static website)
+ IAM roles for pod access to S3
+ Security groups
+ Apply: terraform apply
 
----
+Test Access:
 
-## Week 6: Documentation (2-3 hours each)
+ Deploy test pod with Redis/S3 access
+ Test Redis: redis-cli -h <endpoint> PING
+ Test S3: aws s3 ls s3://<bucket>
 
-### Both
-- [ ] Final testing together
-- [ ] Fix critical bugs
-- [ ] Write README (overview, deployment, usage, costs)
-- [ ] Create deployment runbook
-- [ ] Review actual AWS and OpenAI costs
-- [ ] Document lessons learned
-- [ ] Plan Phase 2
+Learning: Terraform resources, IAM for pods, service integration
+Deliverable: Redis and S3 operational
 
----
+Week 5: Backend - FastAPI + Helm Chart (4 hours)
+Build FastAPI App:
 
-## Monthly Cost Breakdown
+ Implement endpoints: /health, /upload, /ask
+ Add OpenAI service (embeddings, chat)
+ Add Qdrant service (vector storage, search)
+ Add Redis caching logic
+ Test locally with Docker Compose
 
-| Service | Configuration | Cost/Month |
-|---------|---------------|------------|
-| EKS Control Plane | 1 cluster | $73.00 |
-| EC2 Nodes | 2x t3.medium | $60.74 |
-| ElastiCache Redis | cache.t3.micro | $12.41 |
-| EBS | 3x 20GB gp3 | $6.00 |
-| S3 | 10GB + requests | $0.33 |
-| CloudWatch | Logs + metrics | $10.15 |
-| Data Transfer | 10GB out | $0.90 |
-| **AWS Total** | | **$163.53** |
-| OpenAI API | Light usage | $17.00 |
-| **GRAND TOTAL** | | **$180.53** |
+Containerize:
 
----
+ Write Dockerfile (multi-stage build)
+ Build: docker build -t rag-api:latest .
+ Push to ECR: Create repo, authenticate, push
 
-## Cost Optimization (if needed)
+Create Helm Chart:
 
-| Change | Savings | Trade-off |
-|--------|---------|-----------|
-| Use 1 node instead of 2 | -$30/mo | Less reliability |
-| Skip Redis, use in-memory | -$12/mo | Cache lost on restart |
-| Use t3.small nodes | -$20/mo | Lower performance |
-| **Optimized Total** | **~$118/mo** | Acceptable for MVP |
+ Create helm/rag-api/ chart
+ Templates: deployment, service, configmap, secret
+ Values: image, replicas, resources, env vars
+ Install: helm install rag-api ./helm/rag-api
 
----
+Expose API:
 
-## Risk Mitigation
+ Create LoadBalancer service
+ Get external URL: kubectl get svc rag-api
+ Test: curl http://<external-ip>/health
 
-### Cost Control
-- Set billing alerts at $50, $100, $150, $200
-- Check AWS Cost Explorer weekly
-- Set OpenAI hard limit at $50/month
-- Tag all resources: `project:rag-mvp`
+Learning: Docker best practices, Helm charts, K8s secrets
+Deliverable: FastAPI running on EKS, accessible externally
 
-### Emergency Shutdown
-If costs spike above $250:
-1. Stop EKS nodes: `aws eks update-nodegroup-config --scaling-config minSize=0`
-2. Check Cost Explorer for cause
-3. Delete Redis if needed: `terraform destroy -target=redis`
+Week 6: Frontend + Full Integration (4 hours)
+React App:
 
----
+ Create React app: npx create-react-app frontend
+ Build Chat component (message list, input)
+ Build Upload component (file picker)
+ Connect to API: axios service
+ Test locally: npm start
 
-## Success Metrics
+Deploy to S3:
 
-| Metric | Target |
-|--------|--------|
-| API Latency (p95) | < 3 seconds |
-| Cache Hit Rate | > 50% |
-| Document Processing | < 2 min/PDF |
-| Monthly AWS Cost | < $200 |
-| Monthly OpenAI Cost | < $20 |
-| Uptime | > 95% |
+ Build: npm run build
+ Sync to S3: aws s3 sync build/ s3://<bucket>
+ Access: http://<bucket>.s3-website-us-east-1.amazonaws.com
 
----
+End-to-End Testing:
 
-## Project Structure
+ Upload 5 test PDFs
+ Ask 10 test queries
+ Verify caching (check Redis)
+ Monitor in Grafana (latency, errors)
 
-```
+Learning: React deployment, S3 static hosting, integration testing
+Deliverable: Working end-to-end RAG system
+
+Week 7: Cloud Portability Prep (3 hours)
+Abstract Cloud Services:
+
+ Document AWS → Azure → GCP equivalents
+ Create Terraform modules with provider variables
+ Test changing provider (don't actually deploy)
+
+Create Migration Guide:
+
+ AWS EKS → Azure AKS steps
+ AWS S3 → Azure Blob steps
+ Redis → Azure Cache steps
+ What changes in Helm charts (nothing!)
+ What changes in app code (S3 SDK only)
+
+Helm Chart Portability:
+
+ Use generic storage class (not gp2)
+ Parameterize all cloud-specific values
+ Test chart validation: helm lint
+
+Learning: Multi-cloud patterns, abstraction layers
+Deliverable: Migration documentation, portable Helm charts
+
+Week 8: Advanced Monitoring + Documentation (3 hours)
+Advanced Grafana:
+
+ Create business dashboards (queries/day, costs, cache hit rate)
+ Set up alerts (high latency, errors, costs)
+ Configure Slack/email notifications
+
+Prometheus Custom Metrics:
+
+ Add custom metrics to FastAPI (cache hits, embedding calls)
+ Create ServiceMonitor for scraping
+ Build custom dashboard
+
+Documentation:
+
+ Write comprehensive README (architecture, deployment, usage)
+ Create runbooks (deploy, update, rollback, troubleshoot)
+ Document costs breakdown
+ Create architecture diagrams (local, AWS, portable)
+
+Cleanup Options:
+
+ Script to destroy all: terraform destroy
+ Script to scale down: reduce node count to 0
+ Cost optimization review
+
+Deliverable: Production-ready documentation
+
+Project Structure
 rag-mvp/
+├── docker-compose.yml           # Local development
 ├── terraform/
-│   └── environments/dev/
-│       ├── main.tf
-│       ├── eks.tf
-│       ├── s3.tf
-│       ├── redis.tf
+│   └── aws/
+│       ├── backend.tf
+│       ├── main.tf              # EKS, VPC
+│       ├── redis.tf             # ElastiCache
+│       ├── s3.tf                # Buckets
 │       └── outputs.tf
-├── k8s/
-│   ├── qdrant/
-│   │   ├── deployment.yaml
-│   │   └── service.yaml
-│   └── backend/
-│       ├── deployment.yaml
-│       ├── service.yaml
-│       ├── configmap.yaml
-│       └── secret.yaml
+├── helm/
+│   ├── qdrant/                  # Qdrant chart
+│   ├── rag-api/                 # FastAPI chart
+│   └── monitoring/              # Custom values for prometheus
 ├── backend/
+│   ├── Dockerfile
 │   ├── app/
 │   │   ├── main.py
-│   │   ├── api/routes.py
-│   │   ├── services/
-│   │   └── models/
-│   ├── Dockerfile
+│   │   ├── services/            # OpenAI, Qdrant, Redis
+│   │   └── api/                 # Endpoints
 │   └── requirements.txt
 ├── frontend/
 │   └── src/
-│       ├── components/
-│       ├── services/
-│       └── App.js
-└── README.md
-```
+└── docs/
+    ├── ARCHITECTURE.md
+    ├── AWS-TO-AZURE.md          # Migration guide
+    └── RUNBOOK.md
 
----
+Monthly Cost Breakdown
+ServiceAWSAzure EquivalentGCP EquivalentCostK8s ControlEKS $73AKS FreeGKE $73$73Nodes2x t3.small2x B2s2x e2-small$30RedisElastiCacheAzure CacheMemorystore$12StorageS3 10GBBlob 10GBCloud Storage$1MonitoringCloudWatchAzure MonitorCloud Monitoring$10OpenAI API---$20TOTAL~$146/month
 
-## Key Endpoints
+Cloud Portability Matrix
+ComponentAWSAzureGCPCode ChangesKubernetesEKSAKSGKENone (kubectl/helm same)QdrantEKS podAKS podGKE podNoneRedisElastiCacheAzure CacheMemorystoreENV var onlyStorageS3Blob StorageCloud StorageSDK change (boto3→azure→gcp)MonitoringPrometheusPrometheusPrometheusNoneIaCTerraformTerraformTerraformProvider change only
+Portability Score: 90% - Only storage SDK needs code changes
 
-**Backend API:**
-- `GET /health` - Health check
-- `POST /api/upload` - Upload PDF document
-- `POST /api/ask` - Query with question
+Key Learning Outcomes
+By Week 4: Docker, Terraform, Kubernetes, Helm basics
+By Week 6: Full-stack cloud deployment, monitoring
+By Week 8: Multi-cloud patterns, production operations
+Skills Gained:
 
-**Request/Response:**
-```json
-// POST /api/ask
-Request: {"query": "What is...?"}
-Response: {
-  "answer": "...",
-  "sources": ["doc1.pdf", "doc2.pdf"],
-  "cached": false
-}
-```
-
----
-
-## Deliverables by Week
-
-| Week | Abhijeet | Ashoka |
-|------|----------|--------|
-| 0 | AWS setup (DevOps) | OpenAI + Qdrant setup (AI/Dev) |
-| 1 | EKS + Monitoring (DevOps) | Qdrant on K8s + FastAPI (DevOps/Backend) |
-| 2 | Upload + Embeddings (Backend/Data Eng) | S3 + Redis + Logs (DevOps) |
-| 3 | Query + Cache (Backend/Data Eng) | Deploy FastAPI (DevOps) |
-| 4 | React UI (Frontend) | Frontend Infra + Monitoring (DevOps/Frontend) |
-| 5 | Testing + Validation (Data Eng) | Deploy Frontend (DevOps/Frontend) |
-| 6 | Documentation (All) | Documentation (All) |
-
-**Learning Coverage:**
-- **Abhijeet:** DevOps (Weeks 0,1) → Backend/Data Eng (Weeks 2,3) → Frontend (Week 4) → Data Eng (Week 5)
-- **Ashoka:** AI/Dev Setup (Week 0) → DevOps/Backend (Week 1) → DevOps (Week 2) → DevOps (Week 3) → DevOps/Frontend (Week 4,5)
-
----
-
-## Next Steps After MVP
-
-**Phase 2 Features (if continuing):**
-- User authentication (Cognito)
-- CI/CD pipeline (GitLab)
-- Custom VPC with private subnets
-- Multi-AZ deployment
-- Auto-scaling
-- Production security hardening
-- Cost optimization review
-
----
-
-**Start Week 0 when ready!**
+Container orchestration (K8s)
+Infrastructure as Code (Terraform)
+Package management (Helm)
+Observability (Prometheus/Grafana)
+Cloud architecture patterns
+Migration strategies
