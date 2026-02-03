@@ -11,7 +11,7 @@ Docker Compose, Kubernetes, Terraform, Helm, Prometheus/Grafana, Qdrant, Redis, 
 ```bash
 brew install docker kubectl helm terraform awscli
 # Get: AWS account, OpenAI key, GitHub
-```
+``` 
 
 ## Week 0: Local (3h)
 ```bash
