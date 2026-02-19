@@ -592,18 +592,3 @@ docker-compose restart qdrant
 ```
 
 ---
-
-## Next Steps
-
-Now that you understand the local architecture, you're ready for **Week 1: Deploy to AWS EKS!**
-
-Week 1 will take this exact same architecture and deploy it to the cloud using:
-- **Terraform** - Infrastructure as Code
-- **EKS** - Managed Kubernetes on AWS
-- **Helm** - Kubernetes package manager
-
-The beauty: Your FastAPI code won't change at all! Only where it runs.
-
----
-
-**Week 0 Complete!** 🎉
