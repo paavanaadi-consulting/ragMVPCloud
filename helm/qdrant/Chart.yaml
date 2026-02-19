@@ -1,0 +1,12 @@
+apiVersion: v2
+name: qdrant
+description: Qdrant vector database for RAG MVP
+type: application
+version: 1.0.0
+appVersion: "latest"
+keywords:
+  - vector-database
+  - qdrant
+  - machine-learning
+maintainers:
+  - name: Abhijeet

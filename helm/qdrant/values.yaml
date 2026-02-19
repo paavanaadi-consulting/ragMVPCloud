@@ -1,0 +1,49 @@
+# Qdrant Configuration
+
+replicaCount: 1
+
+image:
+  repository: qdrant/qdrant
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  httpPort: 6333
+  grpcPort: 6334
+
+resources:
+  requests:
+    memory: "256Mi"
+    cpu: "100m"
+  limits:
+    memory: "512Mi"
+    cpu: "250m"
+
+persistence:
+  enabled: true
+  storageClass: "gp2"
+  size: 10Gi
+  accessMode: ReadWriteOnce
+
+# Environment variables
+env:
+  - name: QDRANT__SERVICE__HTTP_PORT
+    value: "6333"
+  - name: QDRANT__SERVICE__GRPC_PORT
+    value: "6334"
+
+# Probes
+livenessProbe:
+  httpGet:
+    path: /
+    port: 6333
+  initialDelaySeconds: 30
+  periodSeconds: 10
+
+readinessProbe:
+  httpGet:
+    path: /
+    port: 6333
+  initialDelaySeconds: 10
+  periodSeconds: 5
