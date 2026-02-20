@@ -53,30 +53,73 @@ Output: replicas: 1
 
 ## Essential Commands
 
+### helm install
+**Purpose:** Deploy a chart to Kubernetes  
+**What it does:** Creates all K8s resources defined in the chart  
+**Example:**
 ```bash
-# Install
 helm install qdrant ./helm/qdrant
+# Deploys Qdrant: creates Deployment, Service, Pod
+# Release name: "qdrant"
+```
 
-# List releases
+### helm list
+**Purpose:** Show all deployed releases  
+**What it does:** Lists releases with status, namespace, version  
+**Example:**
+```bash
 helm list
+# NAME    NAMESPACE  REVISION  STATUS    CHART          APP VERSION
+# qdrant  default    1         deployed  qdrant-1.0.0   latest
+```
 
-# Status
+### helm status
+**Purpose:** Show release details  
+**What it does:** Displays resources, status, last deployment time  
+**Example:**
+```bash
 helm status qdrant
+# Shows: Deployment status, Pod status, Service info, Notes
+```
 
-# Upgrade
-helm upgrade qdrant ./helm/qdrant
+### helm upgrade
+**Purpose:** Update an existing release  
+**What it does:** Applies changes from updated chart or values  
+**Example:**
+```bash
+helm upgrade qdrant ./helm/qdrant --set replicaCount=2
+# Updates Qdrant to run 2 pods instead of 1
+```
 
-# Delete
+### helm uninstall
+**Purpose:** Remove a release  
+**What it does:** Deletes all K8s resources created by the chart  
+**Example:**
+```bash
 helm uninstall qdrant
+# Deletes: Deployment, Pod, Service
+# Cluster is clean
+```
 
-# Validate
+### helm lint
+**Purpose:** Validate chart syntax  
+**What it does:** Checks for errors in YAML and templates  
+**Example:**
+```bash
 helm lint ./helm/qdrant
+# ==> Linting ./helm/qdrant
+# [INFO] Chart.yaml: icon is recommended
+# 1 chart(s) linted, 0 chart(s) failed
+```
 
-# Preview YAML
+### helm template
+**Purpose:** Preview generated YAML  
+**What it does:** Shows final K8s manifests without deploying  
+**Example:**
+```bash
 helm template ./helm/qdrant
-
-# Dry-run
-helm install qdrant ./helm/qdrant --dry-run --debug
+# Outputs: Full deployment.yaml, service.yaml with values injected
+# Use to verify templates before deploying
 ```
 
 ---
@@ -86,65 +129,22 @@ helm install qdrant ./helm/qdrant --dry-run --debug
 ```bash
 # Install with custom values
 helm install qdrant ./helm/qdrant --set replicaCount=2
+# Overrides default replicaCount from values.yaml
 
-# Install from repo
-helm install aws-ebs-csi-driver aws-ebs-csi-driver/aws-ebs-csi-driver \
-  --namespace kube-system
+# Install from repository
+helm repo add bitnami https://charts.bitnami.com/bitnami
+helm install my-redis bitnami/redis
+# Installs Redis from Bitnami's chart repository
 
-# Upgrade or install
+# Upgrade or install (if not exists)
 helm upgrade --install qdrant ./helm/qdrant
+# Upgrades if exists, installs if doesn't
 
-# Rollback
+# Rollback to previous version
 helm rollback qdrant
+# Reverts to previous deployment (revision N-1)
 
-# Get values
-helm get values qdrant
-
-# History
-helm history qdrant
+# Wait for resources to be ready
+helm install qdrant ./helm/qdrant --wait --timeout 5m
+# Waits up to 5 minutes for pods to be Running
 ```
-
----
-
-## Helm Repositories
-
-```bash
-# Add repo
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-
-# Update repos
-helm repo update
-
-# Search
-helm search repo qdrant
-```
-
----
-
-## Our Qdrant Chart
-
-### Chart.yaml
-```yaml
-apiVersion: v2
-name: qdrant
-version: 1.0.0
-appVersion: "latest"
-```
-
-### values.yaml
-```yaml
-replicaCount: 1
-
-image:
-  repository: qdrant/qdrant
-  tag: latest
-
-service:
-  type: ClusterIP
-  httpPort: 6333
-  grpcPort: 6334
-
-resources:
-  requests:
-    memory: "256Mi"
-    cpu: "100m"
