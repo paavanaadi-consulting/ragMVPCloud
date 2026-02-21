@@ -1,0 +1,98 @@
+# Prometheus + Grafana Stack Configuration
+# Optimized for t3.small nodes (2GB RAM)
+
+# Prometheus configuration
+prometheus:
+  prometheusSpec:
+    # Reduce retention for smaller storage
+    retention: 7d
+    retentionSize: "4GB"
+    
+    # Resource limits (critical for t3.small)
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+    
+    # Storage configuration
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp2
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 5Gi
+
+# Grafana configuration
+grafana:
+  enabled: true
+  
+  # Admin credentials
+  adminPassword: admin123
+  
+  # Resource limits
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+  
+  # Persistence
+  persistence:
+    enabled: false  # Using emptyDir for now
+  
+  # Default dashboards
+  defaultDashboardsEnabled: true
+  
+  # Grafana ini configuration
+  grafana.ini:
+    analytics:
+      check_for_updates: false
+    server:
+      domain: localhost
+      root_url: http://localhost:3000
+
+# AlertManager configuration
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+
+# Disable components we don't need (save resources)
+kubeStateMetrics:
+  enabled: true
+
+nodeExporter:
+  enabled: true
+
+# Disable Prometheus operator admission webhooks (simpler setup)
+prometheusOperator:
+  admissionWebhooks:
+    enabled: false
+  
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+# Disable some extra features to save resources
+defaultRules:
+  create: true
+  rules:
+    # Keep important alerts only
+    etcd: false
+    kubeScheduler: false
