@@ -6,4 +6,5 @@ modules.xml
 .idea/
 *iml
 misc.xml
+venv/
 

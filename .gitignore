@@ -1,8 +1,43 @@
+# Python
 venv/
-.env
-*.pyc
+local_test/venv/
+backend/venv/
 __pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Terraform
 .terraform/
 *.tfstate
-node_modules/
-.DS_Store
+*.tfstate.backup
+.terraform.lock.hcl
+
+# Docker
+postgres_data/
+qdrant_storage/
+redis_data/
+
+# Logs
+*.log
