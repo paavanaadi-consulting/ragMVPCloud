@@ -12,13 +12,13 @@
 | Week 1 | EKS Cluster | ✅ Complete | 4h |
 | Week 2 | Qdrant (Vector DB) | ✅ Complete | 4h |
 | Week 3 | Monitoring (Prometheus/Grafana) | ✅ Complete | 4h |
-| Week 4 | Redis + S3 | 🔜 Next | 4h |
+| Week 4 | Redis + S3 | ✅ Complete | 4h |
 | Week 5 | FastAPI Deployment | 📋 Planned | 4h |
 | Week 6 | Frontend + E2E Testing | 📋 Planned | 4h |
 | Week 7 | Multi-Cloud Portability | 📋 Planned | 3h |
 | Week 8 | Production Hardening | 📋 Planned | 3h |
 
-**Progress:** 37.5% (3/8 weeks) | **Time Invested:** ~15 hours
+**Progress:** 50% (4/8 weeks) | **Time Invested:** ~19 hours
 
 ---
 
@@ -71,7 +71,7 @@ Deploy a complete RAG system with:
 | EBS Volumes | Pod storage | $2 |
 | CloudWatch | Logs (optional) | $10 |
 | OpenAI API | Embeddings/Chat | $20 |
-| **TOTAL** | | **~$152/mo** |
+| **TOTAL** | | **~$127/mo** |
 
 **Cost Optimization:** Destroy cluster when not in use → ~$0.20/hour when active
 
@@ -320,6 +320,61 @@ Grafana → Import → Enter ID:
 ```
 
 **Output:** Full monitoring stack with real-time cluster metrics
+
+---
+
+### Week 4: Redis + S3
+
+Deploy caching and storage layers:
+
+```bash
+# Deploy infrastructure
+cd terraform/aws
+terraform apply
+
+# Test Redis (from EKS pod)
+kubectl exec rag-test -- python3 -c "
+from redis_service import RedisService
+r = RedisService(host='rag-mvp-redis.fjotlb.0001.use1.cache.amazonaws.com')
+print('Redis health:', r.health_check())
+r.cache_embedding('test', [1,2,3])
+print('Cached:', r.get_embedding('test'))
+"
+
+# Test S3 (locally with boto3)
+cd ../../backend
+source venv/bin/activate
+pip install boto3
+python test_s3.py
+```
+
+**Deployed:**
+- ElastiCache Redis (t3.micro): `rag-mvp-redis.fjotlb.0001.use1.cache.amazonaws.com:6379`
+- S3 Documents Bucket: `rag-mvp-documents-593200751057` (private, versioned)
+- S3 Frontend Bucket: `rag-mvp-frontend-593200751057` (public hosting)
+- Redis Service Layer: `backend/app/services/redis_service.py`
+- S3 Service Layer: `backend/app/services/s3_service.py`
+
+**Service Methods:**
+```python
+# Redis (caching)
+redis_svc.cache_embedding(text, vector, ttl=3600)
+redis_svc.get_embedding(text) → vector | None
+redis_svc.cache_search_results(query, results, ttl=300)
+redis_svc.get_stats() → {keys, hits, misses, hit_rate}
+
+# S3 (storage)
+s3_svc.upload_document(file, filename, metadata)
+s3_svc.download_document(key) → bytes
+s3_svc.list_documents(prefix) → list
+```
+
+**Test Results:**
+- ✅ Redis: 100% hit rate, sub-ms latency
+- ✅ S3: Upload/download/delete working
+- Cost Impact: +$17/month (Redis $12, S3 $5)
+
+**Output:** Caching layer operational, document storage ready
 
 ---
 
@@ -588,3 +643,40 @@ MIT License - Feel free to use for learning and production!
 **Happy Deploying!** 🚀
 
 Built with ❤️ for learning cloud-native RAG systems.
+
+Line 12 - Update Progress Table:
+| Week 4 | Redis + S3 | ✅ Complete | 4h |
+Line 17 - Update Progress Counter:
+Progress: 50% (4/8 weeks) | Time Invested: ~19 hours
+After Line 373 (after Week 3 section) - Add Week 4 Section:
+Week 4: Redis + S3
+Deploy caching and storage layers:
+bash# Add Redis and S3 to Terraform
+cd terraform/aws
+# (redis.tf and s3.tf already created)
+terraform apply
+
+# Test Redis (from EKS pod)
+kubectl exec rag-test -- python3 test_redis.py
+# Output: ✅ Cache working, 100% hit rate
+
+# Test S3 (local with boto3)
+cd backend
+source venv/bin/activate
+pip install boto3
+python test_s3.py
+# Output: ✅ Upload/download/delete working
+Deployed:
+
+ElastiCache Redis (t3.micro) - rag-mvp-redis.fjotlb.0001.use1.cache.amazonaws.com:6379
+S3 Documents Bucket - rag-mvp-documents-593200751057 (private, versioned)
+S3 Frontend Bucket - rag-mvp-frontend-593200751057 (public, static hosting)
+Redis Service Layer - backend/app/services/redis_service.py
+S3 Service Layer - backend/app/services/s3_service.py
+
+Cost Impact: +$17/month (Redis $12, S3 $5)
+Output: Caching layer operational, document storage ready
+
+Update Cost Table (Line 39):
+| TOTAL | | ~$127/mo |
+(Change from $152 to $127 - CloudWatch not enabled)

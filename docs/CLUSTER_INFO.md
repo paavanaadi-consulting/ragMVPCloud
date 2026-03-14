@@ -26,6 +26,13 @@
 - ✅ Node Exporter (node metrics)
 - ✅ Kube State Metrics (K8s metrics)
 
+### Week 4: External Services
+
+✅ ElastiCache Redis (rag-mvp-redis.fjotlb.0001.use1.cache.amazonaws.com:6379)
+✅ S3 Documents Bucket (rag-mvp-documents-593200751057)
+✅ S3 Frontend Bucket (rag-mvp-frontend-593200751057)
+✅ Redis Service Layer (redis_service.py)
+✅ S3 Service Layer (s3_service.py)
 ---
 
 ## Quick Access Commands
@@ -368,3 +375,30 @@ terraform destroy
 
 **Last Updated:** February 21, 2026  
 **Cluster Status:** ✅ Operational  
+
+Line 58 - Update Terraform Outputs Section (add after existing outputs):
+Week 4 Outputs
+bashredis_endpoint = "rag-mvp-redis.fjotlb.0001.use1.cache.amazonaws.com"
+redis_port = "6379"
+documents_bucket = "rag-mvp-documents-593200751057"
+frontend_bucket = "rag-mvp-frontend-593200751057"
+frontend_website_endpoint = "rag-mvp-frontend-593200751057.s3-website-us-east-1.amazonaws.com"
+Line 65 - Update Monthly Costs Table (Change Subtotal):
+| Subtotal | Week 1-4 Setup | $127.05 |
+Add new rows:
+| Redis t3.micro | ElastiCache (Week 4) | $12.41 |
+| S3 storage | Documents (Week 4) | $5.00 |
+Line 195 - Update Deployment History:
+| 2026-03-14 | Week 4: Redis + S3 deployed | 4 hours | +$17/mo |
+Line 202 - Update Week 4 Status:
+Week 4 (Complete ✅)
+
+ Deploy Redis ElastiCache
+ Create S3 buckets
+ Test caching layer
+ Implement service layers
+
+Line 226 - Update Last Updated:
+Last Updated: March 14, 2026
+Cluster Status: ✅ Operational (Week 4 Complete)
+Progress: 50% (4/8 weeks)

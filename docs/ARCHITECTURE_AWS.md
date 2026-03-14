@@ -148,3 +148,60 @@ aws eks update-kubeconfig --name rag-mvp --region us-east-1
 
 # View resources
 kubectl get nodes
+
+Week 4 Architecture - Redis + S3
+AWS Cloud
+│
+├── EKS Cluster (rag-mvp)
+│   └── Pods connect to external services below
+│
+├── ElastiCache Redis
+│   ├── Endpoint: rag-mvp-redis.fjotlb.0001.use1.cache.amazonaws.com:6379
+│   ├── Type: t3.micro (555MB)
+│   ├── Security Group: Ingress from VPC (172.31.0.0/16)
+│   └── Use Case:
+│       ├── Cache embeddings (1 hour TTL)
+│       └── Cache search results (5 min TTL)
+│
+└── S3 Buckets
+    ├── rag-mvp-documents-593200751057
+    │   ├── Access: Private (IAM roles needed - Week 5)
+    │   ├── Versioning: Enabled
+    │   ├── Path: documents/YYYYMMDD-HHMMSS-filename
+    │   └── Use Case: PDF/document storage
+    │
+    └── rag-mvp-frontend-593200751057
+        ├── Access: Public (website hosting)
+        ├── Website: .s3-website-us-east-1.amazonaws.com
+        └── Use Case: React app (Week 6)
+
+Service Layers
+python# Redis Service (backend/app/services/redis_service.py)
+RedisService(host, port)
+├── cache_embedding(text, vector, ttl=3600)
+├── get_embedding(text) → vector | None
+├── cache_search_results(query, results, ttl=300)
+├── get_search_results(query) → results | None
+├── get_stats() → {keys, hits, misses, hit_rate}
+└── health_check() → bool
+
+# S3 Service (backend/app/services/s3_service.py)
+S3Service(bucket_name)
+├── upload_document(file, filename, metadata)
+├── download_document(key) → bytes
+├── list_documents(prefix) → list[docs]
+├── delete_document(key)
+├── get_document_metadata(key)
+└── health_check() → bool
+
+Testing Results
+✅ Redis (from EKS pod):
+   - Health: OK
+   - Cache: Working
+   - Stats: 100% hit rate
+
+✅ S3 (from local with AWS creds):
+   - Health: OK
+   - Upload: Working
+   - Download: Working
+   - Delete: Working
